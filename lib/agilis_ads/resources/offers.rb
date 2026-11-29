@@ -23,6 +23,13 @@ module AgilisAds
         list_page("/offers", with_environment(merge_params(params, fields)))
       end
 
+      # GET /offers/{offer_id}: one Offer, with the same fields as an item of
+      # `list`, in the key's mode. An Offer of another account or of the other
+      # mode raises NotFoundError (404, E1).
+      def get(offer_id)
+        call_api("GET", "/offers/#{path_segment(offer_id)}")
+      end
+
       # POST /offers/{offer_id}/pause
       def pause(offer_id)
         call_api("POST", "/offers/#{path_segment(offer_id)}/pause")
@@ -33,7 +40,12 @@ module AgilisAds
         call_api("POST", "/offers/#{path_segment(offer_id)}/resume")
       end
 
-      # GET /offers/{offer_id}/analytics
+      # GET /offers/{offer_id}/analytics: `metrics` (views and clicks in the
+      # period), `time_zone`, `by_day` (one entry per day in `time_zone`, oldest
+      # first) and `demographics` (views and clicks by age group and gender).
+      # In `demographics.views.groups` and `demographics.clicks.groups`, a group
+      # with fewer than `min_group_size` views (or clicks) has `hidden: true`
+      # and `count: nil`.
       def analytics(offer_id, params = nil, **fields)
         call_api("GET", "/offers/#{path_segment(offer_id)}/analytics", query: merge_params(params, fields))
       end

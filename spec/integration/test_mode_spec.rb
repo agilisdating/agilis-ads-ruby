@@ -50,6 +50,35 @@ RSpec.describe "Test-mode API", :integration do
     expect(api.event_config.get.environment.to_s.upcase).to eq("TEST")
   end
 
+  # The calls the README's quick start makes.
+  it "runs the README quick start" do
+    categories = api.categories.list.categories
+    expect(categories).to be_an(Array)
+    estimate = api.offers.estimate_price(
+      start_datetime: iso(Time.now + 86_400), end_datetime: iso(Time.now + (3 * 86_400)),
+      location: [51.5074, -0.1278], radius: 10
+    )
+    expect(estimate.return_code).to eq("S1")
+  end
+
+  it "reads one Offer and its analytics" do
+    first = api.offers.list(limit: 1).data.first
+    skip "This Test key has no Offers" if first.nil?
+
+    offer = api.offers.get(first.offer_id)
+    expect(offer.offer_id).to eq(first.offer_id)
+    expect(offer.offer_status).to be_a(String)
+
+    result = api.offers.analytics(first.offer_id, interval: "7d")
+    expect(result.time_zone).to be_a(String)
+    expect(result.by_day).to be_an(Array)
+    expect(result.demographics.views.groups.size).to eq(18)
+  end
+
+  it "raises NotFoundError for an Offer the key cannot see" do
+    expect { api.offers.get(999_999_999) }.to raise_error(AgilisAds::NotFoundError)
+  end
+
   it "lists Offers and Events" do
     expect(api.offers.list(limit: 5).data).to be_an(Array)
     expect(api.events.list(limit: 5).data).to be_an(Array)

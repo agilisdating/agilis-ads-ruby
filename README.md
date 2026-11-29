@@ -1,8 +1,20 @@
 # Agilis Advertising API for Ruby
 
-The official Ruby library for the [Agilis Advertising REST API](https://www.agilis.dating/api-doc): create and manage Offers and Events, read their results, manage webhook endpoints, and verify the webhooks Agilis sends you.
+The official Ruby library for the Agilis Advertising API, by Agilis Dating Ltd. Approved businesses and agencies use it to create and manage local Offers and Events, estimate prices, read aggregated results and receive webhooks. The API gives no access to member profiles, messages or any information that identifies a member.
 
-- Ruby 3.2 or later
+- Source: https://github.com/agilisdating/agilis-ads-ruby
+- Developer hub: https://www.agilis.dating/business/developers
+- SDKs: https://www.agilis.dating/business/developers/sdks
+- MCP server for AI assistants: https://www.agilis.dating/business/developers/mcp
+- API reference: https://www.agilis.dating/api-doc (OpenAPI: https://www.agilis.dating/openapi.json)
+- Change log: [CHANGELOG.md](CHANGELOG.md), and the API change log at https://www.agilis.dating/api-doc/changelog
+- Licence: [MIT](LICENSE)
+- Support: help@agilis.dating
+- Status: https://status.agilis.dating
+
+## Requirements
+
+- Ruby 3.2 or later (tested on 3.2 and 3.4)
 - No runtime dependencies: it uses Ruby's own `net/http`, `json` and `openssl`
 
 ## Install
@@ -16,7 +28,7 @@ or `gem install agilis-ads`.
 
 ## Quick start (Test mode)
 
-Create a Test-mode key (`pk_test_...`) in the Ad Portal and keep it in an environment variable, never in code.
+Create a Test key (`pk_test_...`) in the Ad Portal and keep it in the `AGILIS_API_KEY` environment variable, never in code. Test-mode Offers and Events are never shown to members and nothing is charged.
 
 ```ruby
 require "agilis_ads"
@@ -35,31 +47,63 @@ estimate = client.offers.estimate_price(
   radius: 10
 )
 puts estimate.estimated_cost
-
-offer = client.offers.create(
-  category_id: 1,
-  title: "Summer Sale",
-  description: "Twenty percent off everything in August.",
-  push_notification_title: "Summer Sale",
-  push_notification_message: "Twenty percent off, this week only.",
-  url: "https://www.example.com/summer-sale",
-  image: "offer.png",
-  location: [51.5074, -0.1278],
-  radius: 10,
-  gender: %w[Male Female],
-  interests: [3, 7],
-  start_datetime: "2027-08-01T09:00:00Z",
-  expiry_datetime: "2027-08-31T23:59:00Z",
-  payment_method: "B"
-)
-puts offer.offer_id
 ```
 
-A Test key works with TEST data only: members never see it and nothing is charged. With a Live key (`pk_live_...`) changes are real. `client.mode` is `"test"` or `"live"` (also `client.test_mode?` and `client.live_mode?`), so a script can refuse to run against Live.
+These calls are run in this repository's CI with a Test key. More: [`examples/test_mode.rb`](examples/test_mode.rb) and [`examples/webhook_receiver.rb`](examples/webhook_receiver.rb).
 
-More: [`examples/test_mode.rb`](examples/test_mode.rb) and [`examples/webhook_receiver.rb`](examples/webhook_receiver.rb).
+## Live mode
 
-## Client options
+With a Live key (`pk_live_`) changes are real: members see your Offers and Events, and creating an Offer or publishing an Event is paid from the balance of the person who owns the API key. The Organisation balance in the Ad Portal is everyone's balances added together, not a shared wallet. Card payment is available for Offers only, through a payment link sent by email.
+
+`client.mode` is `"test"` or `"live"` (also `client.test_mode?` and `client.live_mode?`), so a script can refuse to run against Live:
+
+```ruby
+raise "This script only runs in Test mode" if client.live_mode?
+```
+
+## Errors
+
+Every error is an `AgilisAds::AgilisError` with `http_status`, `return_code`, `message`, `body` (the parsed response) and `headers`.
+
+| Class | When |
+|---|---|
+| `AgilisAds::AuthenticationError` | 401 |
+| `AgilisAds::PermissionError` | 403 |
+| `AgilisAds::NotFoundError` | 404 |
+| `AgilisAds::ConflictError` | 409 |
+| `AgilisAds::InvalidRequestError` | 400, 422, or HTTP 200 with a `return_code` starting with `E` (for example `E3`, balance too low) |
+| `AgilisAds::RateLimitError` | 429; `retry_after` holds the seconds to wait |
+| `AgilisAds::ApiError` | 5xx and any other status |
+| `AgilisAds::ConnectionError` | no response |
+| `AgilisAds::SignatureVerificationError` | `construct_event` could not verify a webhook |
+
+`S1` and `S2` are both success.
+
+```ruby
+begin
+  client.offers.create(params)
+rescue AgilisAds::InvalidRequestError => e
+  warn "Refused: #{e.return_code} #{e.message}"
+rescue AgilisAds::RateLimitError => e
+  sleep e.retry_after || 1
+  retry
+end
+```
+
+## Other SDKs and the MCP server
+
+The same API in other languages:
+
+- [Node.js and TypeScript](https://github.com/agilisdating/agilis-ads-node): npm `@agilisdating/ads`
+- [Python](https://github.com/agilisdating/agilis-ads-python): PyPI `agilis-ads`
+- [PHP](https://github.com/agilisdating/agilis-ads-php): Packagist `agilisdating/agilis-ads`
+- [.NET](https://github.com/agilisdating/agilis-ads-dotnet): NuGet `Agilis.Ads`
+- [Java](https://github.com/agilisdating/agilis-ads-java): Maven Central `dating.agilis:agilis-ads`
+- [Go](https://github.com/agilisdating/agilis-ads-go): `github.com/agilisdating/agilis-ads-go`
+
+To use the API from an AI assistant such as Claude or ChatGPT, connect the Agilis MCP server: https://www.agilis.dating/business/developers/mcp
+
+## The client
 
 ```ruby
 AgilisAds::Client.new(
@@ -86,6 +130,7 @@ Each method takes path parameters as arguments and everything else as keyword ar
 | `client.offers.estimate_price(**params)` | `POST /offers/price-estimate` |
 | `client.offers.create(**params, dry_run: false, idempotency_key: nil)` | `POST /offers` |
 | `client.offers.list(**params)` | `GET /offers` |
+| `client.offers.get(offer_id)` | `GET /offers/{offer_id}` |
 | `client.offers.pause(offer_id)` | `POST /offers/{offer_id}/pause` |
 | `client.offers.resume(offer_id)` | `POST /offers/{offer_id}/resume` |
 | `client.offers.analytics(offer_id, interval: "30d")` | `GET /offers/{offer_id}/analytics` |
@@ -115,6 +160,52 @@ Each method takes path parameters as arguments and everything else as keyword ar
 | `AgilisAds::Webhook.construct_event(raw_body, header, secret)` | verifies a received webhook |
 
 `dry_run: true` sends `dry_run=true`: the API checks everything and reports the price, but creates, deletes or cancels nothing.
+
+### Creating an Offer
+
+```ruby
+offer = client.offers.create(
+  category_id: 1,
+  title: "Summer Sale",
+  description: "Twenty percent off everything in August.",
+  push_notification_title: "Summer Sale",
+  push_notification_message: "Twenty percent off, this week only.",
+  url: "https://www.example.com/summer-sale",
+  image: "offer.png",
+  location: [51.5074, -0.1278],
+  radius: 10,
+  gender: %w[Male Female],
+  interests: [3, 7],
+  start_datetime: "2027-08-01T09:00:00Z",
+  expiry_datetime: "2027-08-31T23:59:00Z",
+  payment_method: "B"
+)
+puts offer.offer_id
+```
+
+Pass `dry_run: true` to check the Offer and see its price without creating it.
+
+### Offers and their results
+
+```ruby
+offer = client.offers.get(45)
+puts offer.offer_status # Awaiting Payment, Active, Scheduled, Paused or Ended
+
+result = client.offers.analytics(45, interval: "7d")
+puts result.metrics.views, result.metrics.clicks
+puts result.time_zone # the days in by_day are in this time zone
+
+result.by_day.each { |day| puts "#{day.date}: #{day.views} views, #{day.clicks} clicks" }
+
+result.demographics.views.groups.each do |group|
+  shown = group.hidden ? "hidden" : group.count
+  puts "#{group.age_group} #{group.gender}: #{shown}"
+end
+```
+
+`offers.get` returns one Offer, with the same fields as an item of `offers.list`, in your key's mode. An Offer of another account, or of the other mode, raises `AgilisAds::NotFoundError`.
+
+`offers.analytics` returns `metrics` (views and clicks in the period), `time_zone`, `by_day` (one entry per day, oldest first, adding up to `metrics`) and `demographics`, the split by age group and gender that the Ad Portal shows. To protect members, a group with fewer than `demographics.min_group_size` (5) views or clicks is hidden: its `hidden` is `true` and its `count` is `nil`. Check for `nil` before adding counts up. `by_gender` and `total` cover the groups shown only.
 
 ### Images and multipart fields
 
@@ -157,7 +248,7 @@ end
 recent = client.events.list(limit: 50).auto_paging_each.first(10) # an Enumerator without a block
 ```
 
-## Idempotency and retries
+## Idempotency, dry runs and retries
 
 `offers.create` and `events.publish` always send an `Idempotency-Key`: yours if you pass `idempotency_key:`, otherwise a random UUID created once for the call and reused on every retry, so a retried request never creates a second Offer or Event or charges twice.
 
@@ -168,35 +259,6 @@ Up to `max_retries` (default 2) retries are made for:
 - HTTP 500, 502, 503 and 504 on `GET` and `DELETE`, and on `POST`s that carry an Idempotency-Key.
 
 Other `POST` and `PATCH` requests are not retried on a 5xx, because the change may already have happened. The wait is the `Retry-After` header when there is one; otherwise 0.5 s × 2^attempt with ±25% jitter, at most 8 seconds.
-
-## Errors
-
-Every error is an `AgilisAds::AgilisError` with `http_status`, `return_code`, `message`, `body` (the parsed response) and `headers`.
-
-| Class | When |
-|---|---|
-| `AgilisAds::AuthenticationError` | 401 |
-| `AgilisAds::PermissionError` | 403 |
-| `AgilisAds::NotFoundError` | 404 |
-| `AgilisAds::ConflictError` | 409 |
-| `AgilisAds::InvalidRequestError` | 400, 422, or HTTP 200 with a `return_code` starting with `E` (for example `E3`, balance too low) |
-| `AgilisAds::RateLimitError` | 429; `retry_after` holds the seconds to wait |
-| `AgilisAds::ApiError` | 5xx and any other status |
-| `AgilisAds::ConnectionError` | no response |
-| `AgilisAds::SignatureVerificationError` | `construct_event` could not verify a webhook |
-
-`S1` and `S2` are both success.
-
-```ruby
-begin
-  client.offers.create(params)
-rescue AgilisAds::InvalidRequestError => e
-  warn "Refused: #{e.return_code} #{e.message}"
-rescue AgilisAds::RateLimitError => e
-  sleep e.retry_after || 1
-  retry
-end
-```
 
 ## Webhooks
 
@@ -226,13 +288,20 @@ In Rails, read the body with `request.raw_post` and the header with `request.hea
 
 Answer with a 2xx within 10 seconds and do the work afterwards. Events can arrive more than once and out of order: use `event.id` to ignore repeats and `event.created` to order them.
 
-## Links
+## Development
 
-- API reference: https://www.agilis.dating/api-doc
-- OpenAPI: https://www.agilis.dating/openapi.json
-- AsyncAPI (webhooks): https://www.agilis.dating/asyncapi.json
-- API examples and MCP server: https://github.com/agilisdating/agilis-ads-api
+```sh
+bundle install
+bundle exec rubocop
+bundle exec rspec
+```
+
+The Test-mode tests in `spec/integration` run against the API with a Test key only: set `AGILIS_TEST_API_KEY` to a `pk_test_` key and `AGILIS_INTEGRATION=1`.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) to report a problem or if a key has been exposed.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). Security issues: see [SECURITY.md](SECURITY.md).
+MIT. See [LICENSE](LICENSE).

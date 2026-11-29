@@ -116,6 +116,56 @@ RSpec.describe "Operations" do
       expect(query_of(requests.first)).to eq({ "interval" => "30d" })
     end
 
+    it "get sends GET /offers/{id}" do
+      requests = capture(:get, "/offers/45", json_response({ "offer_id" => 45, "offer_status" => "Active" }))
+      offer = api.offers.get(45)
+      expect(offer.offer_id).to eq(45)
+      expect(offer.offer_status).to eq("Active")
+      expect(requests.size).to eq(1)
+      expect(requests.first.uri.query).to be_nil
+    end
+
+    it "get raises NotFoundError for an Offer it cannot see" do
+      capture(:get, "/offers/46", json_response({ "return_code" => "E1", "message" => "Offer not found" }, status: 404))
+      expect { api.offers.get(46) }
+        .to raise_error(an_instance_of(AgilisAds::NotFoundError).and(having_attributes(return_code: "E1")))
+    end
+
+    it "analytics returns by_day and demographics, with hidden groups as nil" do
+      group = lambda do |age, gender, count|
+        { "age_group" => age, "gender" => gender, "count" => count, "hidden" => count.nil? }
+      end
+      split = {
+        "total" => 12, "has_hidden_groups" => true,
+        "by_gender" => [{ "gender" => "Female", "count" => 12 }],
+        "groups" => [group.call("18-24", "Female", 12), group.call("18-24", "Male", nil)]
+      }
+      body = {
+        "offer_id" => 45, "interval" => "7d", "status" => "Active",
+        "metrics" => { "views" => 20, "clicks" => 3 },
+        "time_zone" => "Europe/London",
+        "by_day" => [{ "date" => "2026-11-28", "views" => 8, "clicks" => 1 },
+                     { "date" => "2026-11-29", "views" => 12, "clicks" => 2 }],
+        "demographics" => { "min_group_size" => 5, "views" => split,
+                            "clicks" => split.merge("total" => 0, "by_gender" => [],
+                                                    "groups" => [group.call("18-24", "Female", nil)]) }
+      }
+      capture(:get, "/offers/45/analytics", json_response(body))
+      result = api.offers.analytics(45, interval: "7d")
+      expect(result.metrics.views).to eq(20)
+      expect(result.time_zone).to eq("Europe/London")
+      expect(result.by_day.map(&:date)).to eq(%w[2026-11-28 2026-11-29])
+      expect(result.by_day.sum(&:views)).to eq(result.metrics.views)
+      expect(result.demographics.min_group_size).to eq(5)
+      views = result.demographics.views
+      expect(views.has_hidden_groups).to be(true)
+      expect(views.by_gender.first.count).to eq(12)
+      expect(views.groups.first.count).to eq(12)
+      expect(views.groups.last.count).to be_nil
+      expect(views.groups.last.hidden).to be(true)
+      expect(result.demographics.clicks.groups.first.count).to be_nil
+    end
+
     it "delete sends DELETE, with dry_run when asked" do
       requests = capture(:delete, "/offers/45")
       api.offers.delete(45)
