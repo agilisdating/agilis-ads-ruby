@@ -3,6 +3,14 @@ module AgilisAds
 
   type params = Hash[String | Symbol, untyped]
 
+  # The shapes inside the AgilisObject that `offers.analytics` returns.
+  type offer_analytics_day = { date: String, views: Integer, clicks: Integer }
+  type audience_gender_total = { gender: String, count: Integer }
+  # `count` is nil when the group is hidden (`hidden: true`).
+  type audience_group = { age_group: String, gender: String, count: Integer?, hidden: bool }
+  type audience_split = { total: Integer, has_hidden_groups: bool, by_gender: Array[audience_gender_total], groups: Array[audience_group] }
+  type offer_demographics = { min_group_size: Integer, views: audience_split, clicks: audience_split }
+
   class AgilisError < StandardError
     attr_reader http_status: Integer?
     attr_reader return_code: String?
@@ -166,6 +174,7 @@ module AgilisAds
       def list: (?params? params, **untyped) -> Page
       def pause: (Integer | String offer_id) -> AgilisObject
       def resume: (Integer | String offer_id) -> AgilisObject
+      def get: (Integer | String offer_id) -> AgilisObject
       def analytics: (Integer | String offer_id, ?params? params, **untyped) -> AgilisObject
       def delete: (Integer | String offer_id, ?dry_run: bool) -> AgilisObject
     end
