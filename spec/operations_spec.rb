@@ -32,6 +32,46 @@ RSpec.describe "Operations" do
     end
   end
 
+  describe "balance" do
+    let(:live_message) do
+      "Test funds can only be added with a Test key. Live balances are topped up in the Ad Portal."
+    end
+
+    it "add_test_funds sends POST /balance/test-funds with no body and returns the new balance" do
+      body = {
+        "return_code" => "S1", "amount_added" => 100, "currency" => "GBP", "balance" => 2391.22,
+        "organisation_balance" => 2391.22, "message" => "Test funds added. Nothing was charged."
+      }
+      requests = capture(:post, "/balance/test-funds", json_response(body))
+      result = api.balance.add_test_funds
+      request = requests.first
+      expect(requests.size).to eq(1)
+      expect(request.method).to eq(:post)
+      expect(request.uri.query).to be_nil
+      expect(request.body.to_s).to eq("")
+      expect(request.headers["Content-Length"]).to eq("0")
+      expect(request.headers).not_to have_key("Idempotency-Key")
+      expect(result.return_code).to eq("S1")
+      expect(result.amount_added).to eq(100)
+      expect(result.currency).to eq("GBP")
+      expect(result.balance).to eq(2391.22)
+      expect(result.organisation_balance).to eq(2391.22)
+      expect(result[:message]).to eq("Test funds added. Nothing was charged.")
+    end
+
+    it "add_test_funds raises PermissionError (403, E1) for a Live key" do
+      response = json_response({ "return_code" => "E1", "message" => live_message }, status: 403)
+      requests = capture(:post, "/balance/test-funds", response)
+      live = AgilisAds::Client.new(api_key: SpecHelpers::LIVE_KEY)
+      expect { live.balance.add_test_funds }.to raise_error(AgilisAds::PermissionError) do |error|
+        expect(error.http_status).to eq(403)
+        expect(error.return_code).to eq("E1")
+        expect(error.message).to eq(live_message)
+      end
+      expect(requests.size).to eq(1)
+    end
+  end
+
   describe "offers" do
     it "estimate_price sends JSON and fills environment from the key" do
       requests = capture(:post, "/offers/price-estimate")

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `balance.add_test_funds`: add test funds to your Test balance (`POST /balance/test-funds`). Test keys only; nothing is charged. A Live key raises `PermissionError` (HTTP 403, `E1`).
+
 ## 0.2.0 (29 November 2026)
 
 ### Added
