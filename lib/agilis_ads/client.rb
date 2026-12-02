@@ -13,7 +13,7 @@ module AgilisAds
 
     attr_reader :base_url, :timeout, :max_retries, :mode,
                 :categories, :interests, :offers, :event_categories, :event_currencies,
-                :event_config, :events, :webhook_endpoints, :webhook_events, :webhooks
+                :event_config, :balance, :events, :webhook_endpoints, :webhook_events, :webhooks
 
     # api_key     - your key (pk_test_... or pk_live_...); defaults to ENV["AGILIS_API_KEY"]
     # base_url    - defaults to https://ads.agilis.dating
@@ -71,6 +71,7 @@ module AgilisAds
       @event_categories = Resources::EventCategories.new(self)
       @event_currencies = Resources::EventCurrencies.new(self)
       @event_config = Resources::EventConfig.new(self)
+      @balance = Resources::Balance.new(self)
       @events = Resources::Events.new(self)
       @webhook_endpoints = Resources::WebhookEndpoints.new(self)
       @webhook_events = Resources::WebhookEvents.new(self)

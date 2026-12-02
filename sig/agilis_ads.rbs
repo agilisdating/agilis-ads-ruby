@@ -132,6 +132,7 @@ module AgilisAds
     attr_reader event_categories: Resources::EventCategories
     attr_reader event_currencies: Resources::EventCurrencies
     attr_reader event_config: Resources::EventConfig
+    attr_reader balance: Resources::Balance
     attr_reader events: Resources::Events
     attr_reader webhook_endpoints: Resources::WebhookEndpoints
     attr_reader webhook_events: Resources::WebhookEvents
@@ -166,6 +167,10 @@ module AgilisAds
 
     class EventConfig < Base
       def get: () -> AgilisObject
+    end
+
+    class Balance < Base
+      def add_test_funds: () -> AgilisObject
     end
 
     class Offers < Base

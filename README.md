@@ -49,6 +49,8 @@ estimate = client.offers.estimate_price(
 puts estimate.estimated_cost
 ```
 
+To try paid operations in Test mode, `client.balance.add_test_funds` adds free test funds to your Test balance. It works with a Test key only and nothing is charged; a Live key gets `AgilisAds::PermissionError` (HTTP 403, `E1`).
+
 These calls are run in this repository's CI with a Test key. More: [`examples/test_mode.rb`](examples/test_mode.rb) and [`examples/webhook_receiver.rb`](examples/webhook_receiver.rb).
 
 ## Live mode
@@ -138,6 +140,7 @@ Each method takes path parameters as arguments and everything else as keyword ar
 | `client.event_categories.list` | `GET /event-categories` |
 | `client.event_currencies.list` | `GET /event-currencies` |
 | `client.event_config.get` | `GET /event-config` |
+| `client.balance.add_test_funds` | `POST /balance/test-funds` (Test keys only) |
 | `client.events.preview(**params)` | `POST /events/preview` |
 | `client.events.publish(**params, dry_run: false, idempotency_key: nil)` | `POST /events` |
 | `client.events.list(**params)` | `GET /events` |
